@@ -1,0 +1,15 @@
+# Keep full public clinical data out of Git history (download from official source).
+/data/raw/**
+!/data/raw/.gitkeep
+/data/processed/**
+!/data/processed/.gitkeep
+/outputs/**
+!/outputs/.gitkeep
+
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+*.Rcheck/
+.DS_Store
+Thumbs.db

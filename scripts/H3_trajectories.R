@@ -1,0 +1,5 @@
+source("R/config.R")
+source("R/analysis.R")
+features_A <- readRDS(septr_processed("features_A_gap0.rds"))
+model <- fit_h3_on_A(features_A, septr_path("H3"))
+message("H3: clusters are exploratory patterns, not validated phenotypes.")
