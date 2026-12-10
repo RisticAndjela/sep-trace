@@ -1,6 +1,4 @@
 # Keep full public clinical data out of Git history (download from official source).
-/data/raw/**
-!/data/raw/.gitkeep
 /data/processed/**
 !/data/processed/.gitkeep
 /outputs/**
