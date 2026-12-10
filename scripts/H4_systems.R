@@ -1,0 +1,6 @@
+source("R/config.R")
+source("R/analysis.R")
+features_A <- readRDS(septr_processed("features_A_gap0.rds"))
+result <- run_h4(features_A, "A", septr_path("H4"))
+if (!is.null(result)) saveRDS(result$scaling, septr_processed("H4_A_scaling.rds"))
+message("H4: conditional logistic regression measures association, not clinical prediction.")

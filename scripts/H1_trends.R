@@ -1,0 +1,5 @@
+source("R/config.R")
+source("R/analysis.R")
+long_A <- readRDS(septr_processed("long_A_gap0.rds"))
+run_h1(long_A, "A", septr_path("H1"))
+message("H1: inspect plots and relative_hour:is_case coefficients (hospital A).")

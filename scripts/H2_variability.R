@@ -1,0 +1,5 @@
+source("R/config.R")
+source("R/analysis.R")
+features_A <- readRDS(septr_processed("features_A_gap0.rds"))
+run_h2(features_A, "A", septr_path("H2"))
+message("H2: inspect within-match differences in slopes, variability and deltas.")
