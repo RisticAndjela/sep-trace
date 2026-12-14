@@ -7,7 +7,10 @@ match_windows <- function(index, hospital, gap_hours = 0L,
                           controls_per_case = SEPTR$controls_per_case,
                           seed = SEPTR$seed) {
   set.seed(seed + utf8ToInt(hospital)[1] + gap_hours)
-  z <- index[index$hospital == hospital, ]
+  # Local copy: inside data.table's [ ], `hospital` would resolve to the column
+  # (always TRUE / the row's own value), not to this function argument.
+  hosp_id <- hospital
+  z <- index[index$hospital == hosp_id, ]
   pos <- z[z$case & z$observed_transition & z$onset_observed &
              !is.na(z$onset) & z$onset >= (window_hours + gap_hours), ]
   neg <- z[!z$case & z$n_hours >= window_hours, ]
@@ -35,7 +38,7 @@ match_windows <- function(index, hospital, gap_hours = 0L,
     group <- data.table::rbindlist(list(case_row, chosen), fill = TRUE)
     group[, `:=`(
       is_case = as.integer(case),
-      match_id = paste0(hospital, "_", case_row$patient_id, "_gap", gap_hours),
+      match_id = paste0(hosp_id, "_", case_row$patient_id, "_gap", gap_hours),
       reference_hour = reference,
       window_start = reference - window_hours,
       window_end_exclusive = reference,

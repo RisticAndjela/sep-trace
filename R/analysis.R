@@ -1,6 +1,10 @@
 # Shared statistical methods for H1-H5.
 # This is an exploratory starter pipeline, not a validated clinical model.
 
+# survival::clogit() evaluates strata() and coxph() by name, so the package
+# must be attached; with only survival:: the H4 fits silently failed.
+suppressPackageStartupMessages(library(survival))
+
 write_csv <- function(x, path) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   data.table::fwrite(x, path)
@@ -9,7 +13,8 @@ write_csv <- function(x, path) {
 
 run_h1 <- function(long, hospital, out_dir) {
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-  z <- long[long$hospital == hospital & long$gap_hours == 0L, ]
+  hosp_id <- hospital  # avoid data.table resolving `hospital` as the column
+  z <- long[long$hospital == hosp_id & long$gap_hours == 0L, ]
   res <- list()
   for (v in SEPTR$core_vars) {
     d <- z[!is.na(z[[v]]), ]
@@ -43,7 +48,8 @@ run_h1 <- function(long, hospital, out_dir) {
 }
 
 run_h2 <- function(features, hospital, out_dir) {
-  z <- features[features$hospital == hospital & features$gap_hours == 0L, ]
+  hosp_id <- hospital  # avoid data.table resolving `hospital` as the column
+  z <- features[features$hospital == hosp_id & features$gap_hours == 0L, ]
   results <- list()
   counter <- 0L
   for (v in SEPTR$core_vars) {
@@ -125,8 +131,9 @@ assign_h3_to_B <- function(features, h3_model, out_dir) {
 }
 
 make_h4_data <- function(features, hospital, scaling = NULL) {
+  hosp_id <- hospital  # avoid data.table resolving `hospital` as the column
   z <- data.table::copy(features[
-    features$hospital == hospital & features$gap_hours == 0L, ])
+    features$hospital == hosp_id & features$gap_hours == 0L, ])
   needed <- c("HR_slope", "MAP_slope", "Resp_slope")
   z <- z[stats::complete.cases(z[, ..needed]), ]
   if (!nrow(z)) return(NULL)
@@ -160,7 +167,10 @@ run_h4 <- function(features, hospital, out_dir, scaling = NULL) {
   inter <- tryCatch(survival::clogit(
     is_case ~ HR_slope_z * Resp_slope_z + MAP_slope_z + strata(match_id), data = d),
     error = function(e) NULL)
-  if (is.null(base) || is.null(inter)) return(NULL)
+  if (is.null(base) || is.null(inter)) {
+    warning("H4: conditional logistic regression failed in ", hospital)
+    return(NULL)
+  }
   ll_base <- as.numeric(logLik(base))
   ll_inter <- as.numeric(logLik(inter))
   chisq <- max(0, 2 * (ll_inter - ll_base))
