@@ -3,11 +3,11 @@ source("R/analysis.R")
 long_B <- readRDS(septr_processed("long_B_gap0.rds"))
 features_B <- readRDS(septr_processed("features_B_gap0.rds"))
 
-# Predefined analysis on B; do not tune methods according to B results.
+# fixed analysis on b without tuning to b results
 run_h1(long_B, "B", septr_path("H5"))
 run_h2(features_B, "B", septr_path("H5"))
 
-# Side-by-side exploratory effect-size comparison for A and B.
+# side by side effect sizes for a and b
 compare_csv <- function(path_A, path_B, by, value_cols, output) {
   if (!file.exists(path_A) || !file.exists(path_B)) return(invisible(NULL))
   a <- data.table::fread(path_A)

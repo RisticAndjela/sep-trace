@@ -1,8 +1,7 @@
-# Shared statistical methods for H1-H5.
-# This is an exploratory starter pipeline, not a validated clinical model.
+# shared statistical methods for the trend analyses
+# exploratory pipeline not a validated clinical model
 
-# survival::clogit() evaluates strata() and coxph() by name, so the package
-# must be attached; with only survival:: the H4 fits silently failed.
+# clogit needs survival attached to find strata and coxph
 suppressPackageStartupMessages(library(survival))
 
 write_csv <- function(x, path) {
@@ -13,13 +12,13 @@ write_csv <- function(x, path) {
 
 run_h1 <- function(long, hospital, out_dir) {
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-  hosp_id <- hospital  # avoid data.table resolving `hospital` as the column
+  hosp_id <- hospital  # local copy so data table does not read hospital as the column
   z <- long[long$hospital == hosp_id & long$gap_hours == 0L, ]
   res <- list()
   for (v in SEPTR$core_vars) {
     d <- z[!is.na(z[[v]]), ]
     if (nrow(d) < 20L || length(unique(d$is_case)) < 2L) next
-    # Random intercept handles within-patient dependence (starter model).
+    # random intercept for repeated hours of the same patient
     form <- stats::as.formula(paste(v, "~ relative_hour * is_case + (1 | patient_id)"))
     fit <- tryCatch(lme4::lmer(form, data = d, REML = FALSE), error = function(e) NULL)
     if (is.null(fit)) next
@@ -28,7 +27,7 @@ run_h1 <- function(long, hospital, out_dir) {
               n_patients = data.table::uniqueN(d$patient_id))]
     res[[v]] <- cf
 
-    # Chart uses hourly medians to reduce influence of extreme observations.
+    # hourly medians limit the effect of extreme values
     plot_df <- d[, .(median = median(get(v), na.rm = TRUE)),
                  by = .(relative_hour, is_case)]
     plot_df[, group := ifelse(is_case == 1L, "Sepsis", "Control")]
@@ -48,14 +47,14 @@ run_h1 <- function(long, hospital, out_dir) {
 }
 
 run_h2 <- function(features, hospital, out_dir) {
-  hosp_id <- hospital  # avoid data.table resolving `hospital` as the column
+  hosp_id <- hospital  # local copy so data table does not read hospital as the column
   z <- features[features$hospital == hosp_id & features$gap_hours == 0L, ]
   results <- list()
   counter <- 0L
   for (v in SEPTR$core_vars) {
     for (metric in c("slope", "sd", "delta_last6_first6")) {
       outcome <- paste(v, metric, sep = "_")
-      # Matched difference = case metric - average of observed controls in its stratum.
+      # case value minus mean of its matched controls
       matched <- z[!is.na(z[[outcome]]), c("match_id", "is_case", outcome), with = FALSE]
       deltas <- matched[, {
         case_values <- get(outcome)[is_case == 1L]
@@ -131,7 +130,7 @@ assign_h3_to_B <- function(features, h3_model, out_dir) {
 }
 
 make_h4_data <- function(features, hospital, scaling = NULL) {
-  hosp_id <- hospital  # avoid data.table resolving `hospital` as the column
+  hosp_id <- hospital  # local copy so data table does not read hospital as the column
   z <- data.table::copy(features[
     features$hospital == hosp_id & features$gap_hours == 0L, ])
   needed <- c("HR_slope", "MAP_slope", "Resp_slope")
@@ -145,7 +144,7 @@ make_h4_data <- function(features, hospital, scaling = NULL) {
   for (v in needed) {
     z[[paste0(v, "_z")]] <- (z[[v]] - scaling$means[v]) / scaling$sds[v]
   }
-  # An incomplete matched stratum cannot contribute to conditional regression.
+  # keep only complete matched groups
   counts <- z[, .(n_cases = sum(is_case == 1L),
                   n_controls = sum(is_case == 0L)), by = match_id]
   valid <- counts[n_cases == 1L & n_controls >= 1L, match_id]

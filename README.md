@@ -1,27 +1,38 @@
 # SepTrace
 
-**Temporal physiological patterns preceding sepsis in intensive care patients**
+**Informative missingness of clinical measurements before sepsis in intensive care patients**
 
 Research project for *Modelovanje podataka u medicini* (R/RStudio).
-Current status: **research scaffold**, no real-data results yet.
+Current status: H1 runs on real data (hospital A). The other scripts are an earlier scaffold.
 
 Repository: https://github.com/RisticAndjela/sep-trace
 
 ## Research question
 
-How do physiological trajectories differ before sepsis onset, and which patterns
-can be replicated between hospital systems A and B?
+Does the fact that a lab test was *not measured* in the 24 hours before sepsis
+carry information about sepsis?
 
-| Hypothesis | Method in this starter project |
+| Hypothesis | Method |
 |---|---|
-| **H1** Different pre-onset temporal trajectories | Median hourly trajectories and mixed models: time × sepsis group |
+| **H1** Lab missingness is associated with sepsis (informative missingness) | Not-measured indicator per lab in the 24 h window; conditional logistic regression in matched sets (hospital A), BH correction, joint likelihood ratio test, summary score. Script `scripts/H1_missingness.R`, robustness `scripts/H1_robustness.R` |
+
+The scripts below come from an earlier plan (vital sign trends) and are not part of H1.
+`H1_trends.R` is the old H1 (vital sign trajectories); it is kept because
+`H5_external_check.R` still repeats it on hospital B.
+
+| Older script | Method |
+|---|---|
+| `H1_trends.R` (old H1) | Median hourly trajectories and mixed models: time × sepsis group |
 | **H2** Differences in rate and variability | Slopes, SD and early/late change; contrasts within matched groups |
 | **H3** Distinct patterns among sepsis cases | K-means on patient-level trajectory features, trained on A |
 | **H4** Combined circulatory/respiratory change | Conditional logistic regression with HR×Resp interaction |
 | **H5** Replication across hospitals | Freeze analysis choices on A and repeat on B |
 
-The goal is to understand physiological changes; these are exploratory
-associations, not a validated early warning system or reconstructed SOFA.
+These are associations in matched case-control sets, not a validated early
+warning system or reconstructed SOFA.
+
+**Order of steps for H1:** `01_index.R` → `02_windows.R` → `H1_missingness.R`.
+`03_features.R` is not needed for H1. See `docs/STEPS_TO_H1.md`.
 
 ## Setup
 
@@ -34,7 +45,8 @@ associations, not a validated early warning system or reconstructed SOFA.
 source("scripts/install_packages.R")
 ```
 
-5. **Run the synthetic demo** (included; no real patients):
+5. **Run the synthetic demo** (included; no real patients). The demo files have no lab
+   values, so H1 runs but fits no models there:
 
 ```r
 Sys.setenv(SEPTR_DATA_ROOT = "data/demo", SEPTR_RUN_TAG = "demo")
@@ -63,12 +75,14 @@ R/
   io.R              # Load PSV and build patient index
   windows.R         # Match 1 case to 2 time-matched controls
   features.R        # 24h summaries, slopes, variation and coverage
-  analysis.R        # Functions for H1–H5
+  analysis.R        # Functions for the older analyses (not used by H1)
 scripts/
   01_index.R        # Count patients and validate label transitions
-  02_windows.R      # Retrospective and early-aligned 24h windows
-  03_features.R     # Patient-level features; hourly long tables
-  H1_trends.R
+  02_windows.R      # Match cases to controls, fix 24h windows, case flow table
+  H1_missingness.R  # H1: needs only 01 and 02
+  H1_robustness.R   # H1 under a fixed list of design variants
+  03_features.R     # Vital sign features for the older analyses only
+  H1_trends.R       # Old H1 (vital sign trends), used by H5_external_check
   H2_variability.R
   H3_trajectories.R
   H4_systems.R
@@ -82,7 +96,8 @@ data/
   processed/         # Generated; ignored by Git
 outputs/             # Generated; ignored by Git
 docs/METHODOLOGY.md
- tests/test_core.R
+docs/STEPS_TO_H1.md # Plain-language walk through of every step up to H1
+tests/test_core.R
 ```
 
 ## Clinical time alignment
@@ -92,8 +107,10 @@ One `.psv` file represents one patient; each row is one hour. PhysioNet's
 For cases with an observed 0→1 transition:
 
 - `t_onset = t_first_positive + 6` (zero-based row index);
-- primary window: `[t_onset - 24, t_onset)`;
-- earlier sensitivity window: `[t_onset - 30, t_onset - 6)`.
+- reference hour = `t_onset - gap`; window = `[reference - 24, reference)`;
+- H1 main analysis: gap 6, so the window ends at the first positive label
+  (`[t_onset - 30, t_onset - 6)`) and holds no positive label rows;
+- H1 sensitivity analysis: gap 0 (`[t_onset - 24, t_onset)`).
 
 For each case, choose two controls **from the same hospital** without an observed
 sepsis label, with enough recorded hours. The controls receive that case's

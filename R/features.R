@@ -1,5 +1,5 @@
-# Patient-level summaries of each observation window.
-# No interpolation/imputation at this stage; retain missingness coverage.
+# patient level summaries of each window
+# no imputation here and coverage keeps missingness
 
 safe_mean <- function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)
 safe_sd <- function(x) if (sum(!is.na(x)) < 2L) NA_real_ else sd(x, na.rm = TRUE)

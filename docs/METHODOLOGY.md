@@ -10,8 +10,10 @@ The PhysioNet `SepsisLabel` is already shifted **6 hours earlier** than
 Sepsis-3 sepsis onset. If a 0→1 transition occurs at row `t_label` (zero-based),
 then reconstructed onset is `t_label + 6`.
 
-- Primary retrospective 24h window: `[onset - 24, onset)`.
-- Early 24h sensitivity window: `[onset - 30, onset - 6)`.
+- Reference hour = `onset - gap`; window = `[reference - 24, reference)`.
+- H1 main analysis uses gap 6: window `[onset - 30, onset - 6)`, which ends at
+  the first positive label, so a case window holds no positive label rows.
+- H1 sensitivity analysis uses gap 0: window `[onset - 24, onset)`.
 - Cases with first row already 1, onset outside observation, or insufficient
   previous hours are excluded from these analyses; report how many.
 - Never fill missing pre-admission hours with made-up measurements.
@@ -23,6 +25,18 @@ Control window: `[t - 24, t)`. Baseline selection does **not reuse controls**.
 Controls are sampled reproducibly. This is an initial case-control design,
 not the only valid design. Report patients lost for lack of eligible controls.
 
+In hospital A almost no non-sepsis record is longer than 59 hours (99th
+percentile 59 h, only 6 records longer), so cases with a reference hour of
+60 h or more cannot get two controls and are lost (546 of 949 eligible cases at
+gap 6). Matching the latest cases first does not help: it gives the same 403.
+H1 therefore describes cases whose sepsis starts within about the first 2.5
+ICU days. `scripts/02_windows.R` writes the case flow to `02_case_flow.csv`.
+
+Because control records are short, a control window often ends near ICU
+discharge (at gap 6, about 46% of controls leave within 6 h after the
+reference hour). Fewer labs may be ordered just before discharge; keep this in
+mind when interpreting H1.
+
 Limitations: selecting controls who never develop sepsis may introduce selection
 bias; requiring long enough observation favors longer ICU stays. A future
 sensitivity analysis should use risk-set sampling (a patient developing sepsis
@@ -30,8 +44,20 @@ later may be a control earlier), with a guard interval before that patient's
 own shifted positive label. This alternative is **not implemented** yet.
 
 ## Analyses
-- **H1:** hourly trajectories (`HR`, `MAP`, `Resp`, `O2Sat`); descriptive plots and
-  random-intercept mixed models with `relative_hour × is_case` interaction.
+- **H1 (informative missingness):** for each of 26 labs, a flag that is 1 when
+  the lab has no value in the 24 h window. Hospital A only. Conditional
+  logistic regression with the matched set as stratum, adjusted for age, sex
+  and the mean of HR, MAP, Resp, Temp, O2Sat inside the same window. Labs that
+  are missing in under 2% or over 98% of windows are not modelled. One model per
+  lab with Benjamini-Hochberg correction across the modelled labs, one joint
+  likelihood ratio test of all labs against the adjustment-only model, and a
+  summary score (number of the 26 labs not measured, per 5 labs).
+  OR < 1 means a lab that was not measured goes with lower odds of sepsis,
+  i.e. cases were measured more often. Settings: `SEPTR$h1` in `R/config.R`.
+  Script: `scripts/H1_missingness.R` (needs only steps 01 and 02).
+- **Old H1, now `H1_trends.R` (not part of H1):** hourly vital sign trajectories
+  with random-intercept mixed models (`relative_hour × is_case`). Kept only
+  because `H5_external_check.R` repeats it on hospital B.
 - **H2:** per-patient slopes, variability and early/late changes; matched-set
   contrasts, with confidence intervals. The baseline code is an exploratory
   parametric test; verify distributions and perform robust sensitivity tests.

@@ -1,6 +1,7 @@
-# Reading and indexing PhysioNet 2019 .psv patient files.
-# Patient ID must include hospital: p00001 may exist in both A and B.
+# reading and indexing physionet 2019 psv patient files
+# patient id includes hospital because the same file name exists in a and b
 
+# read one patient file and treat nan as na meaning not measured
 read_patient <- function(path, columns = NULL) {
   if (!file.exists(path)) stop("Missing patient file: ", path)
   x <- data.table::fread(
@@ -8,10 +9,12 @@ read_patient <- function(path, columns = NULL) {
     select = columns, showProgress = FALSE
   )
   if (!("SepsisLabel" %in% names(x))) stop("Missing SepsisLabel in: ", path)
-  x[, hour := seq_len(.N) - 1L]  # Zero-based index of rows, NOT ICULOS.
+  # zero based row number used instead of iculos
+  x[, hour := seq_len(.N) - 1L]
   x
 }
 
+# list all psv files of one hospital
 list_hospital_files <- function(data_root, hospital) {
   folder <- file.path(data_root, paste0("training_set", hospital))
   if (!dir.exists(folder)) {
@@ -22,17 +25,22 @@ list_hospital_files <- function(data_root, hospital) {
   sort(files)
 }
 
+# one index row per patient
 index_one_patient <- function(path, hospital) {
   d <- read_patient(path, columns = c("ICULOS", "SepsisLabel", "Age", "Gender", "Unit1", "Unit2"))
+  # hours with a positive sepsis label
   positive <- which(!is.na(d$SepsisLabel) & d$SepsisLabel == 1L) - 1L
   first_positive <- if (length(positive)) min(positive) else NA_integer_
-  # According to PhysioNet, label switches to 1 six hours before clinical onset.
+  # label turns positive 6 h before clinical onset
   onset <- if (!is.na(first_positive)) first_positive + 6L else NA_integer_
+  # label goes from 0 to 1 inside the record
+  # first_positive is zero based so index first_positive is the row just before it
   observed_transition <- !is.na(first_positive) && first_positive > 0L &&
     !is.na(d$SepsisLabel[first_positive]) &&
     d$SepsisLabel[first_positive] == 0L
-  # onset_observed excludes cases whose +6 hours are beyond available rows.
+  # record reaches onset so every row before onset exists
   onset_observed <- !is.na(onset) && onset <= nrow(d)
+  # first known value of a constant demographic column
   take_first <- function(name) {
     if (!(name %in% names(d))) return(NA_real_)
     y <- d[[name]]
@@ -43,8 +51,8 @@ index_one_patient <- function(path, hospital) {
     hospital = hospital,
     patient_id = paste0(hospital, "_", tools::file_path_sans_ext(basename(path))),
     file = path,
-    n_hours = nrow(d),
-    case = length(positive) > 0L,
+    n_hours = nrow(d),                    # record length in hours
+    case = length(positive) > 0L,         # ever septic
     first_positive = first_positive,
     onset = onset,
     observed_transition = observed_transition,
@@ -53,6 +61,7 @@ index_one_patient <- function(path, hospital) {
     gender = take_first("Gender"),
     unit1 = take_first("Unit1"),
     unit2 = take_first("Unit2"),
+    # quality check that iculos increases by one per row
     iculOS_sequential = if ("ICULOS" %in% names(d)) {
       v <- d$ICULOS
       all(is.na(diff(v)) | diff(v) == 1)
@@ -60,6 +69,7 @@ index_one_patient <- function(path, hospital) {
   )
 }
 
+# index for all hospitals takes about 20 min on real data
 build_index <- function(data_root, hospitals = c("A", "B")) {
   index <- list()
   for (hospital in hospitals) {
