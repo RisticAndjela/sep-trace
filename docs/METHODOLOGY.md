@@ -62,7 +62,8 @@ own shifted positive label. This alternative is **not implemented** yet.
 - **H2 (timing and frequency of measurements):** same matched sets, labs and
   filters as H1. For each lab: number of hours with a value in the window
   (log1p), time since the last value before the reference hour looked up over
-  the whole stay (log1p), and a trend (last 6 h minus first 6 h of the window).
+  the whole stay (log1p), and a trend (hours with a value in the last 6 h minus
+  in the first 6 h of the window).
   The baseline adds the number of hours with charted HR, MAP or Resp as a
   charting intensity covariate. Primary test: likelihood ratio test of model B
   (baseline + all H1 flags + summed frequency + mean time since last) against
