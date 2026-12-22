@@ -55,14 +55,50 @@ own shifted positive label. This alternative is **not implemented** yet.
   OR < 1 means a lab that was not measured goes with lower odds of sepsis,
   i.e. cases were measured more often. Settings: `SEPTR$h1` in `R/config.R`.
   Script: `scripts/H1_missingness.R` (needs only steps 01 and 02).
-- **Old H1, now `H1_trends.R` (not part of H1):** hourly vital sign trajectories
-  with random-intercept mixed models (`relative_hour × is_case`). Kept only
-  because `H5_external_check.R` repeats it on hospital B.
-- **H2:** per-patient slopes, variability and early/late changes; matched-set
-  contrasts, with confidence intervals. The baseline code is an exploratory
-  parametric test; verify distributions and perform robust sensitivity tests.
-- **H3:** cluster case trajectories using slopes from A; transfer same A
-  standardization and centroids to B; clusters are *not* diagnoses.
+- **H1 robustness (`scripts/H1_robustness.R`):** 14 fixed variants: gap 0 and
+  12 h, window 12 and 36 h, 1 or 3 controls per case, controls that stay 6 or
+  12 h after the reference hour, two other control samples (seed + 1, + 2),
+  adjustment for age and sex only, and missingness filters 5-95% and 1-99%.
+- **H2 (timing and frequency of measurements):** same matched sets, labs and
+  filters as H1. For each lab: number of hours with a value in the window
+  (log1p), time since the last value before the reference hour looked up over
+  the whole stay (log1p), and a trend (last 6 h minus first 6 h of the window).
+  The baseline adds the number of hours with charted HR, MAP or Resp as a
+  charting intensity covariate. Primary test: likelihood ratio test of model B
+  (baseline + all H1 flags + summed frequency + mean time since last) against
+  model A (baseline + all H1 flags). Secondary: trend beyond B, the timing
+  terms without the H1 flags, a joint test of all per-lab frequency and time
+  since last terms beyond the H1 flags, and per-lab models with BH. Settings
+  `SEPTR$h2`; code `scripts/H2_timing.R` and `R/h2.R`.
+- **H2 robustness (`scripts/H2_robustness.R`):** 18 variants: gap, window,
+  time since last only inside the window or capped at 48 h, raw counts, a
+  binary "measured at least twice", blood draw events instead of lab hours,
+  model A with the H1 score, no charting covariate, 1 or 3 controls, other
+  control samples, and controls that stay 6 or 12 h.
+- **H3 (handling of missing lab values):** labs missing in at most 50% of
+  windows (18 labs). The value is the last one in the window, log for skewed
+  labs, then z-scored from observed values, so odds ratios are per one SD.
+  Six strategies: complete case, median, median with a missing indicator,
+  last observation carried forward from the earlier stay (normal value if
+  none), a clinical normal value, and multiple imputation by chained equations
+  (mice, predictive mean matching, m = 20, outcome included, Rubin's rules).
+  One clogit per lab and strategy with BH inside each strategy, plus a joint
+  model when complete rows are at least 10 per term. Agreement across
+  strategies: sign, BH significance and the ratio of odds ratios to the
+  multiple imputation reference (material shift above 1.25). Settings
+  `SEPTR$h3`; code `scripts/H3_imputation.R` and `R/h3.R`.
+- **H3 robustness (`scripts/H3_robustness.R`):** 17 variants: mean or worst
+  value in the window, m = 50, another imputation seed, imputation without
+  the outcome, median from controls only, missingness limits 30% and 70%,
+  LOCF lookback 24 h, gap 0 and 12 h, 1 or 3 controls, other control samples,
+  and controls that stay 12 h.
+- Results of H1 to H3: `docs/RESULTS_H1_H3.md`.
+- **Legacy vital sign analyses (not part of H1 to H3):** `H1_trends.R` (hourly
+  vital sign trajectories with random-intercept mixed models),
+  `vital_variability.R` (per-patient slopes, SD and early/late change) and
+  `vital_clusters.R` (k-means on slopes from A, transferred to B; clusters are
+  *not* diagnoses). They are kept because `H5_external_check.R` repeats them on
+  hospital B.
 - **H4:** conditional logistic regression with matched strata; compare an
   additive model with an HR×Resp interaction. It estimates associations in
   sampled matched groups, not absolute probabilities of clinical sepsis.

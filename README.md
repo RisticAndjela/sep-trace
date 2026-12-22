@@ -2,29 +2,34 @@
 
 **Informative missingness of clinical measurements before sepsis in intensive care patients**
 
-Research project for *Modelovanje podataka u medicini* (R/RStudio).
-Current status: H1 runs on real data (hospital A). The other scripts are an earlier scaffold.
+Research project for the course *Modelovanje podataka u medicini* (Data Modelling in Medicine), R/RStudio.
+Current status: H1, H2 and H3 with their robustness checks run on real data (hospital A).
+Results are summarised in `docs/RESULTS_H1_H3.md`. The vital sign scripts are an earlier scaffold.
 
 Repository: https://github.com/RisticAndjela/sep-trace
 
 ## Research question
 
 Does the fact that a lab test was *not measured* in the 24 hours before sepsis
-carry information about sepsis?
+carry information about sepsis (H1)? Do the timing and frequency of measurements
+add to that (H2)? Does the way missing lab values are filled in change the
+estimated association of lab values with sepsis (H3)?
 
 | Hypothesis | Method |
 |---|---|
 | **H1** Lab missingness is associated with sepsis (informative missingness) | Not-measured indicator per lab in the 24 h window; conditional logistic regression in matched sets (hospital A), BH correction, joint likelihood ratio test, summary score. Script `scripts/H1_missingness.R`, robustness `scripts/H1_robustness.R` |
+| **H2** Timing: do time since last measurement and measurement frequency add information beyond H1? | Same matched sets; nested likelihood ratio test of frequency and time since last on top of the H1 flags, per-lab models with BH, charting intensity covariate. Scripts `scripts/H2_timing.R`, `scripts/H2_robustness.R`, helpers `R/h2.R`; results `docs/RESULTS_H1_H3.md` |
+| **H3** Missing data handling: do imputation methods change the estimated association of lab values with sepsis? | Lab value per SD in the same matched sets under complete case, median, median + indicator, LOCF, normal value and multiple imputation (mice, Rubin's rules); agreement of sign, BH significance and OR shifts. Scripts `scripts/H3_imputation.R`, `scripts/H3_robustness.R`, helpers `R/h3.R`; results `docs/RESULTS_H1_H3.md` |
 
-The scripts below come from an earlier plan (vital sign trends) and are not part of H1.
+The scripts below come from an earlier plan (vital sign trends) and are not part of H1, H2 or H3.
 `H1_trends.R` is the old H1 (vital sign trajectories); it is kept because
 `H5_external_check.R` still repeats it on hospital B.
 
 | Older script | Method |
 |---|---|
 | `H1_trends.R` (old H1) | Median hourly trajectories and mixed models: time × sepsis group |
-| **H2** Differences in rate and variability | Slopes, SD and early/late change; contrasts within matched groups |
-| **H3** Distinct patterns among sepsis cases | K-means on patient-level trajectory features, trained on A |
+| `vital_variability.R` (old H2) | Slopes, SD and early/late change; contrasts within matched groups |
+| `vital_clusters.R` (old H3) | K-means on patient-level trajectory features, trained on A |
 | **H4** Combined circulatory/respiratory change | Conditional logistic regression with HR×Resp interaction |
 | **H5** Replication across hospitals | Freeze analysis choices on A and repeat on B |
 
@@ -75,16 +80,22 @@ R/
   io.R              # Load PSV and build patient index
   windows.R         # Match 1 case to 2 time-matched controls
   features.R        # 24h summaries, slopes, variation and coverage
-  analysis.R        # Functions for the older analyses (not used by H1)
+  analysis.R        # Functions for the older analyses (not used by H1 to H3)
+  h2.R              # H2 timing and frequency helpers
+  h3.R              # H3 imputation helpers
 scripts/
   01_index.R        # Count patients and validate label transitions
   02_windows.R      # Match cases to controls, fix 24h windows, case flow table
   H1_missingness.R  # H1: needs only 01 and 02
   H1_robustness.R   # H1 under a fixed list of design variants
+  H2_timing.R       # H2: lab frequency and time since last beyond H1 flags
+  H2_robustness.R   # H2 under a fixed list of design variants
   03_features.R     # Vital sign features for the older analyses only
   H1_trends.R       # Old H1 (vital sign trends), used by H5_external_check
-  H2_variability.R
-  H3_trajectories.R
+  vital_variability.R  # Old H2 (vital sign slopes and SD), used by H5_external_check
+  H3_imputation.R   # H3: lab value associations under six missing data strategies
+  H3_robustness.R   # H3 under a fixed list of design variants
+  vital_clusters.R  # Old H3 (k-means on vital slopes), used by H5_external_check
   H4_systems.R
   H5_external_check.R
   run_all.R
@@ -97,6 +108,7 @@ data/
 outputs/             # Generated; ignored by Git
 docs/METHODOLOGY.md
 docs/STEPS_TO_H1.md # Plain-language walk through of every step up to H1
+docs/RESULTS_H1_H3.md # Main results and robustness of H1 to H3
 tests/test_core.R
 ```
 

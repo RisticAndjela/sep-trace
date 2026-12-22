@@ -10,7 +10,9 @@ Run the steps in this order. Only three scripts are needed:
 ```
 
 `03_features.R` is **not** needed for H1. It makes vital sign summaries for the
-older analyses (`H1_trends.R`, `H2`–`H5` scripts).
+older analyses (`H1_trends.R`, `vital_variability.R`, `vital_clusters.R`, `H4_systems.R`,
+`H5_external_check.R`). H2 (`H2_timing.R`) and H3 (`H3_imputation.R`) use the same
+matched sets as H1 and also need only steps 01 and 02.
 
 All settings live in `R/config.R`. Hours are counted from 0 (the first row of a
 patient file is hour 0). A window `[a, b)` means hours a, a+1, ..., b-1; hour b is

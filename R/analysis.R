@@ -46,7 +46,7 @@ run_h1 <- function(long, hospital, out_dir) {
   result
 }
 
-run_h2 <- function(features, hospital, out_dir) {
+run_vital_variability <- function(features, hospital, out_dir) {
   hosp_id <- hospital  # local copy so data table does not read hospital as the column
   z <- features[features$hospital == hosp_id & features$gap_hours == 0L, ]
   results <- list()
@@ -79,24 +79,24 @@ run_h2 <- function(features, hospital, out_dir) {
     }
   }
   result <- if (length(results)) data.table::rbindlist(results, fill = TRUE) else data.table::data.table()
-  write_csv(result, file.path(out_dir, paste0("H2_", hospital, "_matched_differences.csv")))
+  write_csv(result, file.path(out_dir, paste0("variability_", hospital, "_matched_differences.csv")))
   result
 }
 
-fit_h3_on_A <- function(features, out_dir) {
+fit_vital_clusters_on_A <- function(features, out_dir) {
   z <- features[features$hospital == "A" & features$is_case == 1L &
                   features$gap_hours == 0L, ]
-  needed <- SEPTR$h3_features
+  needed <- SEPTR$cluster_features
   z <- z[stats::complete.cases(z[, ..needed]), ]
   if (nrow(z) < (SEPTR$clusters_k + 2L)) {
-    warning("H3: not enough complete cases to fit clusters")
+    warning("vital clusters: not enough complete cases to fit clusters")
     return(NULL)
   }
   raw <- as.matrix(z[, ..needed])
   means <- colMeans(raw)
   sds <- apply(raw, 2, sd)
   if (any(!is.finite(sds) | sds == 0)) {
-    warning("H3: one or more features have zero/invalid SD")
+    warning("vital clusters: one or more features have zero/invalid SD")
     return(NULL)
   }
   x <- scale(raw, center = means, scale = sds)
@@ -104,13 +104,13 @@ fit_h3_on_A <- function(features, out_dir) {
   model <- stats::kmeans(x, centers = SEPTR$clusters_k, nstart = 20L)
   assignments <- z[, .(hospital, patient_id, match_id)]
   assignments[, cluster := model$cluster]
-  write_csv(assignments, file.path(out_dir, "H3_A_clusters.csv"))
+  write_csv(assignments, file.path(out_dir, "clusters_A.csv"))
   saved <- list(centers = model$centers, means = means, sds = sds, features = needed)
-  saveRDS(saved, file.path(out_dir, "H3_A_reference_clusters.rds"))
+  saveRDS(saved, file.path(out_dir, "clusters_A_reference.rds"))
   saved
 }
 
-assign_h3_to_B <- function(features, h3_model, out_dir) {
+assign_vital_clusters_to_B <- function(features, h3_model, out_dir) {
   if (is.null(h3_model)) return(invisible(NULL))
   z <- features[features$hospital == "B" & features$is_case == 1L &
                   features$gap_hours == 0L, ]
@@ -125,7 +125,7 @@ assign_h3_to_B <- function(features, h3_model, out_dir) {
   if (is.null(dim(squared_dist))) squared_dist <- matrix(squared_dist, ncol = 1)
   z[, cluster := max.col(-squared_dist, ties.method = "first")]
   write_csv(z[, .(hospital, patient_id, cluster)],
-            file.path(out_dir, "H3_B_assigned_to_A_clusters.csv"))
+            file.path(out_dir, "clusters_B_assigned_to_A.csv"))
   invisible(z)
 }
 

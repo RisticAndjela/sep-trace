@@ -11,3 +11,10 @@
 *.Rcheck/
 .DS_Store
 Thumbs.db
+
+# serbian reports and defense notes stay local
+/docs-sr/
+/reports/
+# timing runs
+/outputs/timing/
+/data/processed/timing/
